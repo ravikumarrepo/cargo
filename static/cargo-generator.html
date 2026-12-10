@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Cargo — Content & PDF Generator</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f3f5f8;color:#152238;font:15px system-ui,sans-serif}main{max-width:1080px;margin:auto;padding:28px 18px 60px}header{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:24px}h1{font-size:29px;margin:0}h2{font-size:18px;margin:0 0 14px}p{line-height:1.5}small,.muted{color:#57657a}.panel{background:white;border:1px solid #dce2eb;border-radius:14px;padding:22px;margin-bottom:16px}.grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}label{display:block;font-weight:650;margin:12px 0 6px}input,textarea,select{width:100%;font:inherit;color:inherit;border:1px solid #c8d1df;border-radius:8px;padding:11px;background:white}textarea{resize:vertical;min-height:100px}button{font:inherit;font-weight:650;cursor:pointer;border:1px solid #c8d1df;border-radius:8px;padding:10px 14px;background:white;color:#152238}button.primary{background:#244dcc;color:white;border-color:#244dcc}button:disabled{opacity:.55;cursor:wait}.actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px;align-items:center}.item{border-top:1px solid #e0e5ed;padding:18px 0}.item textarea{min-height:110px}.item:last-child{padding-bottom:0}.error{color:#ae2424}#status{white-space:pre-wrap}code{background:#eef1f6;padding:2px 5px;border-radius:4px}input[type=checkbox]{width:auto}.check{display:flex;align-items:center;gap:8px;font-weight:500}.badge{background:#e5ebff;border-radius:20px;padding:5px 10px;font-size:12px;color:#244dcc}@media(max-width:660px){.grid{grid-template-columns:1fr}header{align-items:flex-start}main{padding:20px 12px}.panel{padding:15px}}
+</style></head><body><main>
+<header><div><h1>Cargo</h1><p class="muted" style="margin:4px 0">Content generation & PDF export</p></div><span class="badge">Browser prototype</span></header>
+<section class="panel"><h2>1. Create content</h2>
+<label for="title">Base title</label><input id="title" maxlength="250" value="Plant Care Guide">
+<label for="body">Content template</label><textarea id="body" rows="7" maxlength="50000">{{title}}
+
+Topic: {{topic}}
+
+Add your original guidance here. Review and adapt each document before publishing.</textarea>
+<p class="muted">Optional placeholders: <code>{{name}}</code>, <code>{{topic}}</code>, <code>{{title}}</code>. The first line is removed from the PDF body if it exactly repeats the title.</p>
+<div class="grid"><div><label for="names">Names / subjects (optional, one per line)</label><textarea id="names" placeholder="One subject per line"></textarea></div><div><label for="topics">Related topics / title angles (one per line)</label><textarea id="topics">Watering and drainage
+Soil and sunlight
+Seasonal maintenance</textarea></div></div>
+<div class="grid"><div><label for="emojis">Title emojis (separate with spaces)</label><input id="emojis" value="🌱 🪴 ☀️ 💧 📘"></div><div><label for="mode">Title style</label><select id="mode"><option value="topic">Base title — Related topic</option><option value="first">Related topic: Base title</option><option value="custom">Exact topic line as title</option></select></div></div>
+<label class="check"><input id="useEmoji" type="checkbox" checked> Include a different emoji in each title when available</label>
+<div class="actions"><button id="generate" class="primary">Generate previews</button><button id="clear">Clear previews</button></div><p class="muted">Up to 50 documents per batch. Each subject is combined with each topic. You can edit each result before export.</p></section>
+<section class="panel"><h2>2. Review & export <span id="count" class="muted"></span></h2><div class="actions"><button id="zip" class="primary" disabled>Download all PDFs (.zip)</button><button id="copyAll" disabled>Copy all content</button></div><p id="status" role="status" aria-live="polite" class="muted"></p><div id="results"></div></section>
+<p class="muted">PDFs are rendered as high-resolution page images to preserve browser-visible emojis and Unicode. Text is not selectable. Export requires the PDF and ZIP libraries to load from the CDN; documents are processed locally in the browser. Review topic-specific content for accuracy.</p>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/jspdf@4.2.1/dist/jspdf.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+let docs = [], busy = false;
+const lines = value => [...new Set(value.split(/\r?\n/).map(s=>s.trim()).filter(Boolean))];
+const apply = (text, values) => text.replace(/\{\{(name|topic|title)\}\}/g, (_,key)=>values[key] ?? '');
+const graphemes = s => typeof Intl.Segmenter === 'function' ? Array.from(new Intl.Segmenter(undefined,{granularity:'grapheme'}).segment(s), x=>x.segment) : Array.from(s);
+function makeDocuments(base, body, names, topics, emojis, mode, useEmoji){
+  if(!base.trim() || !body.trim()) throw Error('Enter a base title and content.');
+  names = names.length ? names : ['']; topics = topics.length ? topics : [''];
+  if(names.length * topics.length > 50) throw Error('Use no more than 50 subject/topic combinations.');
+  if(names.some(x=>x.length>250) || topics.some(x=>x.length>250)) throw Error('Keep each subject and topic under 250 characters.');
+  const output=[]; let i=0;
+  for(const name of names) for(const topic of topics){
+    const b=apply(base,{name,topic,title:''}).trim();
+    const subject = name && !base.includes('{{name}}') ? `${name} — ${b}` : b;
+    let title = mode==='custom' && topic ? (name ? `${name} — ${topic}` : topic) : !topic || base.includes('{{topic}}') ? subject : mode==='first' ? `${topic}: ${subject}` : `${subject} — ${topic}`;
+    if(useEmoji && emojis.length) title=`${emojis[i%emojis.length]} ${title}`;
+    if(!title.trim()) throw Error('Generated title is empty.');
+    output.push({title,body:apply(body,{name,topic,title})}); i++;
+  }
+  return output;
+}
+function setStatus(s,error=false){$('status').textContent=s;$('status').className=error?'error':'muted';}
+function sync(){for(const b of document.querySelectorAll('button')) b.disabled=busy; $('zip').disabled=busy||!docs.length; $('copyAll').disabled=busy||!docs.length; for(const el of document.querySelectorAll('#results input,#results textarea')) el.disabled=busy;}
+function render(){
+  const wrap=$('results');wrap.replaceChildren();$('count').textContent=`(${docs.length})`;
+  docs.forEach((d,i)=>{
+    const item=document.createElement('article');item.className='item';
+    const label=document.createElement('label');label.textContent=`Document ${i+1} — PDF title`;label.htmlFor=`title-${i}`;
+    const input=document.createElement('input');input.id=`title-${i}`;input.value=d.title;input.maxLength=1000;input.addEventListener('input',()=>{d.title=input.value;});
+    const bodyLabel=document.createElement('label');bodyLabel.textContent='Content';bodyLabel.htmlFor=`body-${i}`;
+    const area=document.createElement('textarea');area.id=`body-${i}`;area.value=d.body;area.maxLength=50000;area.addEventListener('input',()=>{d.body=area.value;});
+    const actions=document.createElement('div');actions.className='actions';
+    const pdf=document.createElement('button');pdf.textContent='Download PDF';pdf.onclick=()=>run(async()=>{const file=await createPDF(d);saveBlob(file,filename(d,i));setStatus('PDF prepared.');});
+    const copy=document.createElement('button');copy.textContent='Copy content';copy.onclick=()=>run(async()=>{await copyText(documentText(d));setStatus('Copied.');});
+    actions.append(pdf,copy);item.append(label,input,bodyLabel,area,actions);wrap.append(item);
+  });sync();
+}
+function bodyText(d){const a=d.body.replace(/\r\n/g,'\n').split('\n');if(a[0].trim()===d.title.trim())a.shift();return a.join('\n').trim();}
+function documentText(d){return `${d.title}\n\n${bodyText(d)}`;}
+function filename(d,i){let name=d.title.normalize('NFKC').replace(/[<>:"/\\|?*\u0000-\u001f]/g,'-').replace(/[^\p{L}\p{N} ._-]/gu,'').trim().replace(/[. ]+$/,'').slice(0,95);return `${String(i+1).padStart(3,'0')}-${name||'document'}.pdf`;}
+function wrapText(ctx,text,width){
+  const out=[];
+  for(const paragraph of text.replace(/\r\n?/g,'\n').split('\n')){
+    if(!paragraph.trim()){out.push('');continue;}
+    let line='';
+    for(const word of paragraph.trim().split(/\s+/)){
+      const next=line?`${line} ${word}`:word;
+      if(ctx.measureText(next).width<=width){line=next;continue;}
+      if(line){out.push(line);line='';}
+      if(ctx.measureText(word).width<=width){line=word;continue;}
+      for(const char of graphemes(word)){if(line&&ctx.measureText(line+char).width>width){out.push(line);line='';}line+=char;}
+    }
+    out.push(line);
+  }return out;
+}
+async function createPDF(d){
+  if(!window.jspdf?.jsPDF)throw Error('PDF library did not load. Check your internet connection and reload.');
+  if(!d.title.trim())throw Error('Every PDF must have a title.');
+  await document.fonts?.ready;
+  const pdf=new window.jspdf.jsPDF({orientation:'portrait',unit:'mm',format:'a4',compress:true});
+  const W=794,H=1123,M=62,scale=2;const canvas=document.createElement('canvas');canvas.width=W*scale;canvas.height=H*scale;
+  const ctx=canvas.getContext('2d');if(!ctx)throw Error('Canvas is not available.');ctx.scale(scale,scale);
+  const stack='Arial, "Noto Sans", "Noto Sans Devanagari", "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", sans-serif';
+  let y,page=1;
+  function reset(){ctx.fillStyle='#fff';ctx.fillRect(0,0,W,H);ctx.fillStyle='#172033';ctx.textBaseline='top';ctx.textAlign='left';y=M;}
+  function flush(){ctx.fillStyle='#526175';ctx.font=`12px ${stack}`;ctx.textAlign='center';ctx.fillText(String(page),W/2,H-36);ctx.textAlign='left';pdf.addImage(canvas.toDataURL('image/png'),'PNG',0,0,210,297,undefined,'FAST');}
+  function newPage(){flush();pdf.addPage();page++;if(page>100)throw Error('Document exceeds 100 pages. Split the content.');reset();}
+  function draw(text,size,weight,leading){const font=`${weight} ${size}px ${stack}`;ctx.font=font;const wrapped=wrapText(ctx,text,W-2*M);for(const line of wrapped){if(y+leading>H-M)newPage();ctx.font=font;ctx.fillStyle='#172033';if(line)ctx.fillText(line,M,y);y+=line?leading:leading*.6;}}
+  reset();draw(d.title,27,700,39);y+=12;draw(bodyText(d),16,400,25);flush();pdf.setProperties({title:d.title,creator:'Cargo'});return pdf.output('blob');
+}
+function saveBlob(blob,name){const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);}
+async function copyText(s){if(navigator.clipboard&&window.isSecureContext){try{await navigator.clipboard.writeText(s);return;}catch{}}const area=document.createElement('textarea');area.value=s;area.style.position='fixed';area.style.opacity='0';document.body.append(area);area.select();const ok=document.execCommand('copy');area.remove();if(!ok)throw Error('Clipboard unavailable. Select the content manually.');}
+async function run(fn){if(busy)return;busy=true;sync();try{await fn();}catch(e){setStatus(e.message||String(e),true);}finally{busy=false;sync();}}
+$('generate').onclick=()=>{try{docs=makeDocuments($('title').value,$('body').value,lines($('names').value),lines($('topics').value),$('emojis').value.trim().split(/\s+/).filter(Boolean),$('mode').value,$('useEmoji').checked);render();setStatus(`${docs.length} previews ready. Edit the content for each topic as needed.`);}catch(e){setStatus(e.message,true);}};
+$('clear').onclick=()=>{docs=[];render();setStatus('Previews cleared.');};
+$('copyAll').onclick=()=>run(async()=>{await copyText(docs.map(documentText).join('\n\n----------------\n\n'));setStatus('All content copied.');});
+$('zip').onclick=()=>run(async()=>{if(!window.JSZip)throw Error('ZIP library did not load. Reload with an internet connection.');const zip=new window.JSZip();for(let i=0;i<docs.length;i++){setStatus(`Rendering PDF ${i+1} of ${docs.length}…`);await new Promise(r=>setTimeout(r,0));zip.file(filename(docs[i],i),await (await createPDF(docs[i])).arrayBuffer());}setStatus('Preparing ZIP…');saveBlob(await zip.generateAsync({type:'blob'}),'cargo-pdfs.zip');setStatus(`${docs.length} PDFs prepared in ZIP.`);});
+render();
+</script></body></html>
