@@ -4,11 +4,14 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Cargo | Content & PDF Generator</title>
 <link rel="icon" href="{{ url_for('static', filename='logo.svg') }}">
-<link rel="stylesheet" href="{{ url_for('static', filename='css/workspace.css') }}">
-<script defer src="{{ url_for('static', filename='js/workspace.js') }}"></script>
+<script>
+(function(){try{var saved=localStorage.getItem('cargo-theme');document.documentElement.dataset.theme=saved==='dark'||saved==='light'?saved:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');}catch(e){}})();
+</script>
+<link rel="stylesheet" href="{{ url_for('static', filename='css/workspace.css', v='3') }}">
+<script defer src="{{ url_for('static', filename='js/workspace.js', v='3') }}"></script>
 </head>
 <body>
-<header><div class="top"><a class="brand" href="/"><span class="brand-icon" aria-hidden="true">▣</span> Cargo</a><div class="account"><span id="accountName"></span><a id="adminLink" href="/admin" hidden>Admin</a><button id="logout" class="subtle">Sign out</button></div></div></header>
+<header><div class="top"><a class="brand" href="/"><span class="brand-icon" aria-hidden="true">▣</span> Cargo</a><div class="account"><span id="accountName"></span><a id="adminLink" href="/admin" hidden>Admin</a><button id="themeToggle" type="button" class="subtle" aria-pressed="false" aria-label="Switch to dark theme">☾ Night</button><button id="logout" class="subtle">Sign out</button></div></div></header>
 <main>
 <div class="intro"><span class="eyebrow">CONTENT WORKSPACE</span><h1>Generate content & PDFs</h1><p>One source template. A list of airlines. Four ways to generate.</p></div>
 <form id="workspace" class="panel">
@@ -17,7 +20,7 @@
 <div class="section"><h2>3. Choose an output</h2><div class="modes"><button type="button" data-mode="copy"><strong>Copy-ready content</strong><small>Original title and content</small></button><button type="button" data-mode="pdf"><strong>Bulk PDFs</strong><small>Original titles · ZIP download</small></button><button type="button" data-mode="variant-copy"><strong>Content with varied titles</strong><small>Preserve keywords and topic</small></button><button type="button" data-mode="variant-pdf"><strong>Bulk PDFs with varied titles</strong><small>Different title styles · ZIP</small></button></div><p class="hint">Varied titles retain the source wording after airline replacement, change decorative edge emojis, and add neutral framing words. The body stays unchanged except for airline replacement.</p></div>
 </form>
 <div id="status" role="status" aria-live="polite"></div><progress id="progress" hidden></progress>
-<section id="output" class="panel results" hidden><div class="result-head"><div><span class="eyebrow">GENERATED DOCUMENTS</span><h2 id="resultCount"></h2></div><button id="downloadAll" class="primary" type="button">Download all PDFs (ZIP)</button></div><div class="navigation"><button id="prev" type="button">← Previous</button><select id="picker" aria-label="Select generated airline"></select><button id="next" type="button">Next →</button></div><label for="resultTitle">Generated title</label><textarea id="resultTitle" rows="2"></textarea><label for="resultBody">Generated content</label><textarea id="resultBody" rows="12"></textarea><div class="actions"><button id="copyOne" class="primary" type="button">Copy title & content</button><button id="copyAll" type="button">Copy all content</button><button id="downloadOne" type="button">Download this PDF</button></div><p class="hint">You can edit each result before copying or exporting. PDFs use A4 pages with consistent margins and page numbers. Text is rendered as images to retain emoji appearance.</p></section>
+<section id="output" class="panel results" hidden><div class="result-head"><div><span class="eyebrow">GENERATED DOCUMENTS</span><h2 id="resultCount"></h2></div><button id="downloadAll" class="primary" type="button">Download all PDFs (ZIP)</button></div><div class="navigation"><button id="prev" type="button">← Previous</button><select id="picker" aria-label="Select generated airline"></select><button id="next" type="button">Next →</button></div><label for="resultTitle">Generated title</label><textarea id="resultTitle" rows="2"></textarea><label for="resultBody">Generated content</label><textarea id="resultBody" rows="12"></textarea><div class="actions"><button id="copyOne" class="primary" type="button">Copy title & content</button><button id="copyAll" type="button">Copy all content</button><button id="downloadOne" type="button">Download this PDF</button></div><p class="hint">You can edit each result before copying or exporting. PDFs use A4 pages with consistent margins, no page numbers, and airline-only filenames (e.g. Qatar_Airways.pdf). Text is rendered as images to retain emoji appearance.</p></section>
 </main>
 <footer>Cargo · Files are generated on your device.</footer>
 </body></html>
