@@ -779,9 +779,6 @@ if __name__ == '__main__':
     # Render/Heroku style: honor $PORT, fall back to 5000 for local dev
     port = int(os.environ.get('PORT', 5000))
     debug = os.environ.get('FLASK_DEBUG', '').lower() in ('1', 'true', 'yes')
-    @app.route("/generator")
-    def cargo_generator():
-        return app.send_static_file("cargo-generator.html")
     app.run(
         debug=debug,
         host='0.0.0.0',
