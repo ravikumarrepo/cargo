@@ -4,16 +4,11 @@ Main Flask application entry point with authentication
 """
 
 from flask import Flask, render_template, request, jsonify, send_file, redirect, url_for
-from werkzeug.utils import secure_filename
 from flask_migrate import Migrate
 import os
 import json
-import zipfile
-from io import BytesIO
-from datetime import datetime
 
 from services.replacement import ReplacementService
-from services.pdf_generator import PDFGenerator
 from services.validation import ValidationService
 from services.template_manager import TemplateManager
 from services.models import db, User
@@ -41,9 +36,8 @@ os.makedirs(app.config['GENERATED_FOLDER'], exist_ok=True)
 
 # Initialize services
 replacement_service = ReplacementService()
-pdf_generator = PDFGenerator()
 validation_service = ValidationService()
-template_manager = TemplateManager()
+template_manager = TemplateManager(config.TEMPLATES_FOLDER)
 
 
 # ============================================================================
@@ -129,7 +123,7 @@ def login():
                 httponly=True,
                 secure=app.config.get('SESSION_COOKIE_SECURE', False),
                 samesite='Lax',
-                max_age=900  # 15 minutes
+                max_age=config.SESSION_TIMEOUT
             )
             return response, 200
         else:
@@ -460,6 +454,20 @@ def index():
     return redirect(url_for('login_page'))
 
 
+@app.route('/generator')
+def generator_alias():
+    return redirect(url_for('index'))
+
+
+@app.route('/api/workspace-session')
+@auth_required
+def workspace_session():
+    user = get_current_user()
+    response = jsonify({'full_name': user.full_name, 'is_admin': user.is_admin})
+    response.headers['Cache-Control'] = 'no-store'
+    return response
+
+
 @app.route('/api/validate', methods=['POST'])
 @auth_required
 def validate_content():
@@ -545,90 +553,10 @@ def generate_content():
 
 
 @app.route('/api/generate-pdf', methods=['POST'])
-@auth_required
-def generate_single_pdf():
-    """Generate a single PDF for one airline"""
-    try:
-        data = request.json
-        airline = data.get('airline', '')
-        title = data.get('title', '')
-        content = data.get('content', '')
-        settings = data.get('settings', {})
-
-        pdf_buffer = pdf_generator.generate_pdf(
-            airline=airline,
-            title=title,
-            content=content,
-            page_size=settings.get('pageSize', 'A4'),
-            orientation=settings.get('orientation', 'portrait'),
-            font_size=settings.get('fontSize', 11),
-            margin=settings.get('margin', 50)
-        )
-
-        filename = pdf_generator.sanitize_filename(f"{airline}.pdf")
-
-        return send_file(
-            pdf_buffer,
-            mimetype='application/pdf',
-            as_attachment=True,
-            download_name=filename
-        )
-    except Exception as e:
-        return jsonify({'error': str(e)}), 400
-
-
-
 @app.route('/api/generate-bulk-pdfs', methods=['POST'])
 @auth_required
-def generate_bulk_pdfs():
-    """Generate PDFs for all airlines and return as ZIP."""
-    try:
-        data = request.json or {}
-        results = data.get('results', [])
-        settings = data.get('settings', {})
-
-        documents = [
-            {
-                "airline": result.get("airline", ""),
-                "title": result.get("generatedTitle", ""),
-                "content": result.get("generatedContent", ""),
-                "page_size": settings.get("pageSize", "A4"),
-                "orientation": settings.get("orientation", "portrait"),
-                "font_size": settings.get("fontSize", 11),
-                "margin": settings.get("margin", 10),
-            }
-            for result in results
-        ]
-
-        # Generate each PDF once using the shared browser.
-        pdf_buffers = pdf_generator.generate_pdfs(documents)
-
-        # Create ZIP file in memory.
-        zip_buffer = BytesIO()
-
-        with zipfile.ZipFile(
-            zip_buffer, 'w', zipfile.ZIP_DEFLATED
-        ) as zip_file:
-            for result, pdf_buffer in zip(results, pdf_buffers):
-                airline = result.get('airline', '')
-                filename = pdf_generator.sanitize_filename(
-                    f"{airline}.pdf"
-                )
-                zip_file.writestr(filename, pdf_buffer.getvalue())
-
-        zip_buffer.seek(0)
-        timestamp = datetime.now().strftime('%Y%m%d_%H%M%S')
-
-        return send_file(
-            zip_buffer,
-            mimetype='application/zip',
-            as_attachment=True,
-            download_name=f'cargo_pdfs_{timestamp}.zip'
-        )
-
-    except Exception as e:
-        app.logger.exception("Bulk PDF generation failed")
-        return jsonify({'error': str(e)}), 400
+def retired_pdf_api():
+    return jsonify({'error': 'PDF export now runs in the Cargo workspace browser.'}), 410
 
 
 @app.route('/api/parse-airlines', methods=['POST'])
@@ -767,8 +695,8 @@ def _init_database_with_retry(max_attempts=5, base_delay=2):
                 "Database init attempt %d/%d failed (%s); retrying in %ds",
                 attempt, max_attempts, exc, delay
             )
-            db.session.remove()
-            time.sleep(delay)
+            if attempt < max_attempts:
+                time.sleep(delay)
 
     raise last_error
 

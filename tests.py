@@ -6,7 +6,6 @@ Run with: python -m pytest tests.py -v
 import unittest
 from services.replacement import ReplacementService
 from services.validation import ValidationService
-from services.pdf_generator import PDFGenerator
 from services.template_manager import TemplateManager
 
 
@@ -225,85 +224,7 @@ class TestValidationService(unittest.TestCase):
         self.assertGreater(len(airlines), 0)
 
 
-class TestPDFGenerator(unittest.TestCase):
-    """Test the PDF generator"""
-
-    def setUp(self):
-        self.generator = PDFGenerator()
-
-    def test_generate_pdf(self):
-        """Test basic PDF generation"""
-        buffer = self.generator.generate_pdf(
-            airline="Air India",
-            title="Welcome to Air India",
-            content="Book your flights with Air India today!\n\nEnjoy great service."
-        )
-
-        self.assertIsNotNone(buffer)
-        self.assertGreater(buffer.getbuffer().nbytes, 0)
-
-    def test_pdf_with_emojis(self):
-        """Test PDF generation with emojis"""
-        buffer = self.generator.generate_pdf(
-            airline="Emirates",
-            title="Fly with Emirates ✈️",
-            content="Great service 🌟 and comfort 😊"
-        )
-
-        self.assertIsNotNone(buffer)
-
-    def test_pdf_with_unicode(self):
-        """Test PDF generation with Unicode characters"""
-        buffer = self.generator.generate_pdf(
-            airline="Air France",
-            title="Bienvenue à bord",
-            content="Français, 中文, العربية, Español"
-        )
-
-        self.assertIsNotNone(buffer)
-
-    def test_pdf_long_content(self):
-        """Test PDF with long content (multiple pages)"""
-        long_content = "This is a paragraph.\n\n" * 100
-        buffer = self.generator.generate_pdf(
-            airline="British Airways",
-            title="Long Document",
-            content=long_content
-        )
-
-        self.assertIsNotNone(buffer)
-        self.assertGreater(buffer.getbuffer().nbytes, 1000)
-
-    def test_sanitize_filename(self):
-        """Test filename sanitization"""
-        # Test invalid characters
-        result = self.generator.sanitize_filename("Air<India>.pdf")
-        self.assertNotIn("<", result)
-        self.assertNotIn(">", result)
-
-        # Test long names
-        long_name = "A" * 300 + ".pdf"
-        result = self.generator.sanitize_filename(long_name)
-        self.assertLessEqual(len(result), 204)  # 200 + .pdf
-
-        # Test empty name
-        result = self.generator.sanitize_filename("")
-        self.assertEqual(result, "document.pdf")
-
-    def test_pdf_settings(self):
-        """Test PDF with different settings"""
-        buffer = self.generator.generate_pdf(
-            airline="Lufthansa",
-            title="Test Document",
-            content="Content here",
-            page_size="LETTER",
-            orientation="landscape",
-            font_size=14,
-            margin=30
-        )
-
-        self.assertIsNotNone(buffer)
-
+# Server-side PDF tests retired; browser export is tested separately.
 
 class TestTemplateManager(unittest.TestCase):
     """Test the template manager"""
