@@ -680,3 +680,6 @@ body.dark-mode .modal-content {
         text-align: center;
     }
 }
+
+.cargo-credit{text-align:center;padding:20px;color:var(--color-text-secondary);background:var(--color-bg-light)}
+#usage .filter-select{margin:12px 0}#usage p{margin:10px 0;color:var(--color-text-secondary)}

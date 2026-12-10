@@ -112,3 +112,27 @@ class AuditLog(db.Model):
             'details': self.details,
             'outcome': self.outcome
         }
+
+
+class WorkspacePause(db.Model):
+    """Independent of approval status; no ALTER TABLE needed."""
+    __tablename__ = 'workspace_pauses'
+    user_id = db.Column(db.String(36), db.ForeignKey('users.id'), primary_key=True)
+    timestamp = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
+
+
+class UsageEvent(db.Model):
+    """Metadata only; no document text, passwords, or clipboard contents."""
+    __tablename__ = 'usage_events'
+    id = db.Column(db.String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
+    user_id = db.Column(db.String(36), db.ForeignKey('users.id'), nullable=False, index=True)
+    kind = db.Column(db.String(40), nullable=False, index=True)
+    count = db.Column(db.Integer, nullable=False, default=1)
+    mode = db.Column(db.String(40), nullable=False, default='')
+    timestamp = db.Column(db.DateTime, default=datetime.utcnow, nullable=False, index=True)
+    user = db.relationship('User')
+
+    def to_dict(self):
+        return dict(id=self.id, user_id=self.user_id, email=self.user.email,
+                    name=self.user.full_name, kind=self.kind, count=self.count,
+                    mode=self.mode, timestamp=self.timestamp.isoformat()+'Z')

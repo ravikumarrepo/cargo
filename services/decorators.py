@@ -7,7 +7,7 @@ from functools import wraps
 from flask import request, jsonify
 
 from services.auth_service import AuthService
-from services.models import User
+from services.models import User, db, WorkspacePause
 
 
 def get_token_from_request():
@@ -45,6 +45,10 @@ def auth_required(f):
 
         # Store user in request context for use in route
         request.current_user = user
+
+        if (not user.is_admin and request.endpoint != 'logout'
+                and db.session.get(WorkspacePause, user.id) is not None):
+            return jsonify({'error': 'Service unavailable for this account. Please try again later or contact support.'}), 403
 
         return f(*args, **kwargs)
 

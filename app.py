@@ -11,7 +11,11 @@ import json
 from services.replacement import ReplacementService
 from services.validation import ValidationService
 from services.template_manager import TemplateManager
-from services.models import db, User
+from services.models import db, User, UsageEvent, WorkspacePause, AuditLog
+from sqlalchemy import func
+from sqlalchemy.exc import IntegrityError
+from datetime import datetime, timedelta
+import uuid
 from services.auth_service import AuthService
 from services.admin_service import AdminService
 from services.decorators import auth_required, admin_required, get_current_user
@@ -102,6 +106,7 @@ def login():
         success, message, session, user = AuthService.authenticate(email, password)
 
         if success:
+            record_account_event(user.id, "login")
             response = jsonify({
                 'success': True,
                 'message': message,
@@ -156,6 +161,7 @@ def logout():
             token = request.cookies.get('auth_token')
 
         if token:
+            record_account_event(get_current_user().id, "logout")
             AuthService.logout(token)
 
         response = jsonify({'success': True, 'message': 'Logged out'})
@@ -260,6 +266,7 @@ def admin_stats():
     """Get user statistics"""
     try:
         stats = AdminService.get_user_stats()
+        stats.update(usage_totals())
         return jsonify(stats), 200
     except Exception as e:
         return jsonify({'error': str(e)}), 500
@@ -276,7 +283,8 @@ def admin_users():
         limit = int(request.args.get('limit', 20))
         offset = int(request.args.get('offset', 0))
 
-        users, total = AdminService.get_users(status=status, search=search, limit=limit, offset=offset)
+        users, total = AdminService.get_users(status=status, search=search, limit=max(1,min(limit,100)), offset=max(0,offset))
+        add_usage_summaries(users)
 
         return jsonify({
             'users': users,
@@ -300,8 +308,10 @@ def admin_user_detail(user_id):
 
         history = AdminService.get_user_history(user_id)
 
+        user_data = user.to_dict(include_sensitive=True)
+        add_usage_summaries([user_data])
         return jsonify({
-            'user': user.to_dict(include_sensitive=True),
+            'user': user_data,
             'history': history
         }), 200
     except Exception as e:
@@ -449,7 +459,9 @@ def index():
     if token:
         valid, user = AuthService.verify_session(token)
         if valid and user:
-            return render_template('index.html')
+            response = app.make_response(render_template('index.html'))
+            response.headers['Cache-Control'] = 'no-store'
+            return response
 
     return redirect(url_for('login_page'))
 
@@ -466,6 +478,111 @@ def workspace_session():
     response = jsonify({'full_name': user.full_name, 'is_admin': user.is_admin})
     response.headers['Cache-Control'] = 'no-store'
     return response
+
+
+
+# Persistent activity tracking. Server timestamps and authenticated identity only.
+WORKSPACE_KINDS = {'content_generated', 'pdf_prepared', 'clipboard_copy'}
+WORKSPACE_MODES = {'copy', 'pdf', 'variant-copy', 'variant-pdf', 'single', 'bulk', 'standard', 'varied'}
+
+
+def record_account_event(user_id, kind):
+    try:
+        db.session.add(UsageEvent(user_id=user_id, kind=kind, count=1))
+        db.session.commit()
+    except Exception:
+        db.session.rollback()
+        app.logger.exception('Account activity recording failed')
+
+
+def usage_totals():
+    today = (datetime.utcnow() + timedelta(hours=5, minutes=30)).replace(hour=0, minute=0, second=0, microsecond=0) - timedelta(hours=5, minutes=30)
+    sums = dict(db.session.query(UsageEvent.kind, func.sum(UsageEvent.count)).group_by(UsageEvent.kind).all())
+    return {'pdf_total': sums.get('pdf_prepared', 0), 'content_total': sums.get('content_generated', 0),
+            'copy_total': sums.get('clipboard_copy', 0),
+            'pdf_today': db.session.query(func.coalesce(func.sum(UsageEvent.count),0)).filter(UsageEvent.kind=='pdf_prepared', UsageEvent.timestamp>=today).scalar(),
+            'paused_total': WorkspacePause.query.count()}
+
+
+def add_usage_summaries(users):
+    ids = [u['id'] for u in users]
+    if not ids:
+        return
+    sums = {(uid,kind):int(n) for uid,kind,n in db.session.query(UsageEvent.user_id, UsageEvent.kind,func.sum(UsageEvent.count)).filter(UsageEvent.user_id.in_(ids)).group_by(UsageEvent.user_id,UsageEvent.kind).all()}
+    last = dict(db.session.query(UsageEvent.user_id,func.max(UsageEvent.timestamp)).filter(UsageEvent.user_id.in_(ids)).group_by(UsageEvent.user_id).all())
+    paused = {r.user_id for r in WorkspacePause.query.filter(WorkspacePause.user_id.in_(ids)).all()}
+    logins = dict(db.session.query(UsageEvent.user_id,func.max(UsageEvent.timestamp)).filter(UsageEvent.user_id.in_(ids),UsageEvent.kind=='login').group_by(UsageEvent.user_id).all())
+    for u in users:
+        uid = u['id']
+        u.update(pdf_total=sums.get((uid,'pdf_prepared'),0), content_total=sums.get((uid,'content_generated'),0), copy_total=sums.get((uid,'clipboard_copy'),0), workspace_paused=uid in paused,
+                 last_activity=last[uid].isoformat()+'Z' if uid in last else None,
+                 last_login=logins[uid].isoformat()+'Z' if uid in logins else None)
+
+
+@app.route('/api/workspace-activity', methods=['POST'])
+@auth_required
+def workspace_activity():
+    data = request.get_json(silent=True) or {}
+    if not isinstance(data,dict):
+        return jsonify(error='Invalid event'),400
+    kind, count, mode = data.get('kind'), data.get('count'), data.get('mode','')
+    try:
+        event_id = str(uuid.UUID(data.get('id','')))
+    except (ValueError, TypeError, AttributeError):
+        return jsonify(error='Invalid event ID'),400
+    if not isinstance(kind,str) or kind not in WORKSPACE_KINDS or not isinstance(mode,str) or mode not in WORKSPACE_MODES or type(count) is not int or not 1<=count<=500:
+        return jsonify(error='Invalid activity'),400
+    uid = get_current_user().id
+    existing = db.session.get(UsageEvent,event_id)
+    if existing:
+        if (existing.user_id,existing.kind,existing.count,existing.mode)==(uid,kind,count,mode):
+            return jsonify(success=True)
+        return jsonify(error='Event ID conflict'),409
+    try:
+        db.session.add(UsageEvent(id=event_id,user_id=uid,kind=kind,count=count,mode=mode))
+        db.session.commit()
+    except IntegrityError:
+        db.session.rollback()
+        existing=db.session.get(UsageEvent,event_id)
+        if not existing or (existing.user_id,existing.kind,existing.count,existing.mode)!=(uid,kind,count,mode):
+            return jsonify(error='Event ID conflict'),409
+    return jsonify(success=True)
+
+
+@app.route('/api/admin/usage')
+@auth_required
+@admin_required
+def admin_usage():
+    q=UsageEvent.query
+    uid=request.args.get('user_id','')
+    kind=request.args.get('kind','')
+    if uid: q=q.filter_by(user_id=uid)
+    if kind: q=q.filter_by(kind=kind)
+    limit=max(1,min(request.args.get('limit',50,type=int),100))
+    offset=max(0,request.args.get('offset',0,type=int))
+    return jsonify(total=q.count(),events=[e.to_dict() for e in q.order_by(UsageEvent.timestamp.desc(),UsageEvent.id).offset(offset).limit(limit).all()])
+
+
+@app.route('/api/admin/users/<user_id>/workspace-access',methods=['POST'])
+@auth_required
+@admin_required
+def admin_workspace_access(user_id):
+    admin=get_current_user()
+    user=db.session.get(User,user_id)
+    if not user: return jsonify(error='User not found'),404
+    if user.is_admin: return jsonify(error='Administrator access cannot be paused'),400
+    data=request.get_json(silent=True) or {}
+    if not isinstance(data,dict) or type(data.get('paused')) is not bool: return jsonify(error='Expected paused boolean'),400
+    paused=data['paused']
+    # Serialise changes for the same user on PostgreSQL.
+    user=User.query.filter_by(id=user_id).with_for_update().one()
+    row=db.session.get(WorkspacePause,user_id)
+    if paused and not row: db.session.add(WorkspacePause(user_id=user_id))
+    elif not paused and row: db.session.delete(row)
+    else: return jsonify(success=True,message='Access already in requested state')
+    db.session.add(AuditLog(action='workspace_paused' if paused else 'workspace_resumed',admin_id=admin.id,target_user_id=user_id,details='Workspace access paused' if paused else 'Workspace access resumed'))
+    db.session.commit()
+    return jsonify(success=True,message='Workspace stopped' if paused else 'Workspace access restored')
 
 
 @app.route('/api/validate', methods=['POST'])
@@ -633,6 +750,13 @@ def delete_template(template_id):
 # ============================================================================
 # ERROR HANDLERS
 # ============================================================================
+
+@app.after_request
+def prevent_account_cache(response):
+    if request.path.startswith('/api/') or request.path in ('/', '/admin'):
+        response.headers['Cache-Control'] = 'no-store'
+    return response
+
 
 @app.errorhandler(413)
 def request_entity_too_large(error):

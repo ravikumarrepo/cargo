@@ -7,8 +7,8 @@
 <script>
 (function(){try{var saved=localStorage.getItem('cargo-theme');document.documentElement.dataset.theme=saved==='dark'||saved==='light'?saved:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');}catch(e){}})();
 </script>
-<link rel="stylesheet" href="{{ url_for('static', filename='css/workspace.css', v='3') }}">
-<script defer src="{{ url_for('static', filename='js/workspace.js', v='3') }}"></script>
+<link rel="stylesheet" href="{{ url_for('static', filename='css/workspace.css', v='4') }}">
+<script defer src="{{ url_for('static', filename='js/workspace.js', v='4') }}"></script>
 </head>
 <body>
 <header><div class="top"><a class="brand" href="/"><span class="brand-icon" aria-hidden="true">▣</span> Cargo</a><div class="account"><span id="accountName"></span><a id="adminLink" href="/admin" hidden>Admin</a><button id="themeToggle" type="button" class="subtle" aria-pressed="false" aria-label="Switch to dark theme">☾ Night</button><button id="logout" class="subtle">Sign out</button></div></div></header>
@@ -22,5 +22,5 @@
 <div id="status" role="status" aria-live="polite"></div><progress id="progress" hidden></progress>
 <section id="output" class="panel results" hidden><div class="result-head"><div><span class="eyebrow">GENERATED DOCUMENTS</span><h2 id="resultCount"></h2></div><button id="downloadAll" class="primary" type="button">Download all PDFs (ZIP)</button></div><div class="navigation"><button id="prev" type="button">← Previous</button><select id="picker" aria-label="Select generated airline"></select><button id="next" type="button">Next →</button></div><label for="resultTitle">Generated title</label><textarea id="resultTitle" rows="2"></textarea><label for="resultBody">Generated content</label><textarea id="resultBody" rows="12"></textarea><div class="actions"><button id="copyOne" class="primary" type="button">Copy title & content</button><button id="copyAll" type="button">Copy all content</button><button id="downloadOne" type="button">Download this PDF</button></div><p class="hint">You can edit each result before copying or exporting. PDFs use A4 pages with consistent margins, no page numbers, and airline-only filenames (e.g. Qatar_Airways.pdf). Text is rendered as images to retain emoji appearance.</p></section>
 </main>
-<footer>Cargo · Files are generated on your device.</footer>
+<footer>Made with 🧠 by Ravi<br><small>Files are generated on your device. Account activity, document counts and export timestamps are recorded for administration.</small></footer>
 </body></html>

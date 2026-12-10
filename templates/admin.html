@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Admin Dashboard - Cargo</title>
     <link rel="stylesheet" href="{{ url_for('static', filename='css/styles.css') }}">
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/admin.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/admin.css', v='4') }}">
 </head>
 <body>
     <!-- Navigation -->
@@ -78,6 +78,7 @@
                     </svg>
                     Audit Log
                 </a>
+                <a href="#usage" class="nav-item" data-section="usage">Usage Activity</a>
             </nav>
         </aside>
 
@@ -88,7 +89,13 @@
                     <h2>Dashboard Overview</h2>
                 </div>
 
+                <p>PDF counts represent browser-reported files prepared for download. Today is measured in IST.</p>
                 <div class="stats-grid">
+                    <div class="stat-card"><div class="stat-label">PDFs prepared</div><div class="stat-value" id="statPdf">—</div></div>
+                    <div class="stat-card"><div class="stat-label">PDFs today (IST)</div><div class="stat-value" id="statPdfToday">—</div></div>
+                    <div class="stat-card"><div class="stat-label">Content generated</div><div class="stat-value" id="statContent">—</div></div>
+                    <div class="stat-card"><div class="stat-label">Documents copied</div><div class="stat-value" id="statCopies">—</div></div>
+                    <div class="stat-card"><div class="stat-label">Workspace stopped</div><div class="stat-value" id="statPaused">—</div></div>
                     <div class="stat-card">
                         <div class="stat-label">Total Users</div>
                         <div class="stat-value" id="statTotal">0</div>
@@ -140,13 +147,13 @@
                                 <th>Email</th>
                                 <th>Name</th>
                                 <th>Status</th>
-                                <th>Created</th>
+                                <th>Created</th><th>PDFs</th><th>Content / copies</th><th>Last login (IST)</th><th>Last activity (IST)</th>
                                 <th>Actions</th>
                             </tr>
                         </thead>
                         <tbody id="usersTableBody">
                             <tr>
-                                <td colspan="5" class="loading">Loading users...</td>
+                                <td colspan="9" class="loading">Loading users...</td>
                             </tr>
                         </tbody>
                     </table>
@@ -168,7 +175,7 @@
                             <option value="revoked">Revoked</option>
                             <option value="restored">Restored</option>
                             <option value="suspended">Suspended</option>
-                            <option value="logged_out">Logged Out</option>
+                            <option value="logged_out">Logged Out</option><option value="workspace_paused">Workspace stopped</option><option value="workspace_resumed">Workspace resumed</option>
                         </select>
                     </div>
                 </div>
@@ -194,6 +201,14 @@
 
                 <div class="pagination" id="auditPagination"></div>
             </section>
+            <section id="usage" class="admin-section">
+                <div class="section-header"><h2>Usage activity (IST)</h2><button id="refreshUsage" class="btn btn-secondary">Refresh</button></div>
+                <p id="usageFilterLabel">All users</p><button id="clearUsageUser" class="btn btn-secondary">Show all users</button>
+                <select id="usageKind" class="filter-select"><option value="">All events</option><option value="pdf_prepared">PDF prepared</option><option value="content_generated">Content generated</option><option value="clipboard_copy">Clipboard copy</option><option value="login">Login</option><option value="logout">Logout</option></select>
+                <p>Only account, operation, count, mode and timestamp are stored. No document contents are collected.</p>
+                <div class="table-container"><table class="data-table"><thead><tr><th>Time (IST)</th><th>Account</th><th>Event</th><th>Count</th><th>Mode</th></tr></thead><tbody id="usageBody"></tbody></table></div>
+                <div class="pagination"><button id="usagePrev">Previous</button><span id="usagePage"></span><button id="usageNext">Next</button></div>
+            </section>
         </main>
     </div>
 
@@ -218,6 +233,7 @@
     <!-- Toast Notification -->
     <div id="toast" class="toast"></div>
 
-    <script src="{{ url_for('static', filename='js/admin.js') }}"></script>
+    <footer class="cargo-credit">Made with 🧠 by Ravi</footer>
+    <script src="{{ url_for('static', filename='js/admin.js', v='4') }}"></script>
 </body>
 </html>

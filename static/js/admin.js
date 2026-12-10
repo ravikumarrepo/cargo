@@ -13,7 +13,8 @@ const adminState = {
     usersPage: 0,
     auditPage: 0,
     usersPerPage: 20,
-    auditPerPage: 50
+    auditPerPage: 50,
+    usagePage: 0, usageUser: '', usageName: ''
 };
 
 // Get token
@@ -28,7 +29,7 @@ async function apiCall(endpoint, method = 'GET', data = null) {
         method,
         headers: {
             'Content-Type': 'application/json',
-            'Authorization': `Bearer ${token}`
+            ...(token ? {'Authorization': `Bearer ${token}`} : {})
         }
     };
 
@@ -42,7 +43,9 @@ async function apiCall(endpoint, method = 'GET', data = null) {
             window.location.href = '/login';
             return null;
         }
-        return await response.json();
+        const result=await response.json();
+        if(!response.ok){showToast(result.error||'Request failed','error');return null;}
+        return result;
     } catch (error) {
         showToast('Network error: ' + error.message, 'error');
         return null;
@@ -61,9 +64,10 @@ document.addEventListener('DOMContentLoaded', async () => {
     await loadStats();
     await loadUsers();
     await loadAuditLog();
+    await loadUsage();
 
     // Auto-refresh stats every 5 seconds
-    setInterval(loadStats, 5000);
+    setInterval(()=>{loadStats();if(adminState.currentSection==='usage')loadUsage();},15000);
 });
 
 // Event Listeners
@@ -102,6 +106,11 @@ function setupEventListeners() {
         loadAuditLog();
     });
 
+    document.getElementById('refreshUsage').onclick=loadUsage;
+    document.getElementById('clearUsageUser').onclick=()=>{adminState.usageUser='';adminState.usageName='';adminState.usagePage=0;loadUsage();};
+    document.getElementById('usageKind').onchange=()=>{adminState.usagePage=0;loadUsage();};
+    document.getElementById('usagePrev').onclick=()=>{adminState.usagePage=Math.max(0,adminState.usagePage-1);loadUsage();};
+    document.getElementById('usageNext').onclick=()=>{adminState.usagePage++;loadUsage();};
     // Modal
     document.querySelector('.modal-close').addEventListener('click', closeModal);
     document.getElementById('modalCancel').addEventListener('click', closeModal);
@@ -141,6 +150,9 @@ function switchSection(section) {
     document.getElementById(section).classList.add('active');
 
     adminState.currentSection = section;
+    if(section==='usage')loadUsage();
+    if(section==='users')loadUsers();
+    if(section==='audit')loadAuditLog();
 }
 
 // Load Stats
@@ -149,6 +161,7 @@ async function loadStats() {
     if (!result) return;
 
     adminState.stats = result;
+    for(const [id,key] of Object.entries({statPdf:'pdf_total',statPdfToday:'pdf_today',statContent:'content_total',statCopies:'copy_total',statPaused:'paused_total'}))document.getElementById(id).textContent=result[key]??'—';
     document.getElementById('statTotal').textContent = result.total || 0;
     document.getElementById('statPending').textContent = result.pending || 0;
     document.getElementById('statApproved').textContent = result.approved || 0;
@@ -182,7 +195,7 @@ function renderUsersTable() {
     const tbody = document.getElementById('usersTableBody');
 
     if (adminState.users.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="5" class="loading">No users found</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="9" class="loading">No users found</td></tr>';
         return;
     }
 
@@ -190,8 +203,10 @@ function renderUsersTable() {
         <tr>
             <td><strong>${escapeHtml(user.email)}</strong></td>
             <td>${escapeHtml(user.full_name)}</td>
-            <td><span class="status-badge ${user.account_status}">${user.account_status}</span></td>
-            <td>${new Date(user.created_at).toLocaleDateString()}</td>
+            <td><span class="status-badge ${user.account_status}">${escapeHtml(user.account_status)}</span>${user.workspace_paused?'<br><strong>Workspace stopped</strong>':''}</td>
+            <td>${new Date(user.created_at+'Z').toLocaleDateString('en-IN',{timeZone:'Asia/Kolkata'})}</td>
+            <td>${Number(user.pdf_total||0)}</td><td>${Number(user.content_total||0)} / ${Number(user.copy_total||0)}</td>
+            <td>${formatIST(user.last_login)}</td><td>${formatIST(user.last_activity)}</td>
             <td>
                 <div class="action-buttons">
                     ${renderUserActions(user)}
@@ -203,7 +218,9 @@ function renderUsersTable() {
 
 // Render User Actions
 function renderUserActions(user) {
-    const actions = [];
+    const actions = [`<button class="btn-sm" onclick="showUserUsage('${user.id}')">Activity</button>`];
+    if(user.is_admin)return actions.join('');
+    if(user.account_status==='approved')actions.push(`<button class="btn-sm ${user.workspace_paused?'restore':'suspend'}" onclick="toggleWorkspace('${user.id}',${!user.workspace_paused})">${user.workspace_paused?'Resume user':'Stop user'}</button>`);
 
     switch (user.account_status) {
         case 'pending':
@@ -283,7 +300,7 @@ function renderAuditTable() {
 
     tbody.innerHTML = adminState.auditLogs.map(log => `
         <tr>
-            <td>${new Date(log.timestamp).toLocaleString()}</td>
+            <td>${formatIST(log.timestamp)}</td>
             <td><strong>${escapeHtml(log.action)}</strong></td>
             <td>${escapeHtml(log.admin_email || 'N/A')}</td>
             <td>${escapeHtml(log.target_email || 'N/A')}</td>
@@ -483,3 +500,8 @@ function escapeHtml(text) {
     };
     return text.replace(/[&<>"']/g, m => map[m]);
 }
+
+function formatIST(value){if(!value)return '—';const d=new Date(/Z$|[+-]\d\d:\d\d$/.test(value)?value:value+'Z');return Number.isNaN(d.getTime())?'—':d.toLocaleString('en-IN',{timeZone:'Asia/Kolkata',hour12:true});}
+function showUserUsage(id){const u=adminState.users.find(x=>x.id===id);adminState.usageUser=id;adminState.usageName=u?.email||id;adminState.usagePage=0;document.getElementById('usageKind').value='';switchSection('usage');}
+async function loadUsage(){const params=new URLSearchParams({user_id:adminState.usageUser,kind:document.getElementById('usageKind').value,limit:50,offset:adminState.usagePage*50});const r=await apiCall('/api/admin/usage?'+params);if(!r)return;document.getElementById('usageFilterLabel').textContent=adminState.usageName||'All users';document.getElementById('usageBody').innerHTML=r.events.length?r.events.map(e=>`<tr><td>${formatIST(e.timestamp)}</td><td>${escapeHtml(e.email)}</td><td>${escapeHtml(e.kind.replaceAll('_',' '))}</td><td>${Number(e.count)}</td><td>${escapeHtml(e.mode||'—')}</td></tr>`).join(''):'<tr><td colspan="5">No recorded events</td></tr>';document.getElementById('usagePage').textContent=`Page ${adminState.usagePage+1} / ${Math.max(1,Math.ceil(r.total/50))} · ${r.total} events`;document.getElementById('usagePrev').disabled=adminState.usagePage===0;document.getElementById('usageNext').disabled=(adminState.usagePage+1)*50>=r.total;}
+function toggleWorkspace(id,paused){showConfirmModal(paused?'Stop workspace access':'Resume workspace access',paused?'Block new generation, copying and exports in the app for this account?':'Restore workspace operations for this account?',async()=>{const r=await apiCall(`/api/admin/users/${id}/workspace-access`,'POST',{paused});if(r?.success){closeModal();showToast(r.message,'success');loadUsers();loadStats();loadAuditLog();}});}
