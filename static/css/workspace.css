@@ -21,3 +21,6 @@
 [data-theme="dark"] #status{color:#a8caff}
 [data-theme="dark"] #status.error{color:#ffaaaa}
 @media(max-width:580px){.top{flex-wrap:wrap}.account{gap:6px}.account button{padding:7px 9px}}
+
+/* Saved content library */
+.library-panel{margin-bottom:18px}.library-filter{display:flex;gap:10px;align-items:end;flex-wrap:wrap;margin:8px 0}.library-filter>input,.library-filter>select,.library-filter>div{flex:1;min-width:150px;width:auto}.library-filter>button{flex:0 0 auto}.library-item{padding:12px 0;border-bottom:1px solid #dfe5ed;overflow-wrap:anywhere}.library-item .actions{margin-top:6px}.library-item .actions button{font-size:12px;padding:6px 10px}.library-item strong{display:block;white-space:pre-wrap}.replace-panel{margin-top:16px;padding:12px;border:1px solid #dfe5ed;border-radius:8px}.replace-panel summary{cursor:pointer;font-weight:700}.inline-check{display:flex;align-items:center;gap:8px}.inline-check input{width:auto}#libraryStatus{font-size:13px;margin:10px 0;color:#164b87}#libraryStatus.error{color:#a62525}[data-theme=dark] .library-item,[data-theme=dark] .replace-panel{border-color:#34445a}[data-theme=dark] #libraryStatus{color:#a8caff}[data-theme=dark] #libraryStatus.error{color:#ffaaaa}.admin-source-body{white-space:pre-wrap;overflow-wrap:anywhere;max-height:65vh;overflow:auto;padding:12px;border:1px solid #bac9da;border-radius:8px}

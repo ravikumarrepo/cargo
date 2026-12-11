@@ -10,7 +10,6 @@ import json
 
 from services.replacement import ReplacementService
 from services.validation import ValidationService
-from services.template_manager import TemplateManager
 from services.models import db, User, UsageEvent, WorkspacePause, AuditLog
 from sqlalchemy import func
 from sqlalchemy.exc import IntegrityError
@@ -41,7 +40,8 @@ os.makedirs(app.config['GENERATED_FOLDER'], exist_ok=True)
 # Initialize services
 replacement_service = ReplacementService()
 validation_service = ValidationService()
-template_manager = TemplateManager(config.TEMPLATES_FOLDER)
+from services.saved_library import library
+app.register_blueprint(library)
 
 
 # ============================================================================
@@ -696,55 +696,11 @@ def parse_airlines():
         return jsonify({'success': False, 'error': str(e)}), 400
 
 
-@app.route('/api/templates', methods=['GET'])
+@app.route('/api/templates', methods=['GET','POST'])
+@app.route('/api/templates/<template_id>', methods=['GET','DELETE'])
 @auth_required
-def get_templates():
-    """Get all saved templates"""
-    try:
-        templates = template_manager.get_all_templates()
-        return jsonify({'success': True, 'templates': templates})
-    except Exception as e:
-        return jsonify({'success': False, 'error': str(e)}), 400
-
-
-@app.route('/api/templates', methods=['POST'])
-@auth_required
-def save_template():
-    """Save a new template"""
-    try:
-        data = request.json
-        template_id = template_manager.save_template(data)
-        return jsonify({'success': True, 'templateId': template_id})
-    except Exception as e:
-        return jsonify({'success': False, 'error': str(e)}), 400
-
-
-@app.route('/api/templates/<template_id>', methods=['GET'])
-@auth_required
-def get_template(template_id):
-    """Get a specific template"""
-    try:
-        template = template_manager.get_template(template_id)
-        if template:
-            return jsonify({'success': True, 'template': template})
-        else:
-            return jsonify({'success': False, 'error': 'Template not found'}), 404
-    except Exception as e:
-        return jsonify({'success': False, 'error': str(e)}), 400
-
-
-@app.route('/api/templates/<template_id>', methods=['DELETE'])
-@auth_required
-def delete_template(template_id):
-    """Delete a template"""
-    try:
-        success = template_manager.delete_template(template_id)
-        if success:
-            return jsonify({'success': True})
-        else:
-            return jsonify({'success': False, 'error': 'Template not found'}), 404
-    except Exception as e:
-        return jsonify({'success': False, 'error': str(e)}), 400
+def retired_template_api(template_id=None):
+    return jsonify(error='Legacy shared template storage retired. Use the private saved content library.'), 410
 
 
 # ============================================================================
@@ -753,7 +709,7 @@ def delete_template(template_id):
 
 @app.after_request
 def prevent_account_cache(response):
-    if request.path.startswith('/api/') or request.path in ('/', '/admin'):
+    if request.path.startswith('/api/') or request.path in ('/', '/admin', '/admin/library'):
         response.headers['Cache-Control'] = 'no-store'
     return response
 

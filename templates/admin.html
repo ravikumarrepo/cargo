@@ -22,7 +22,7 @@
                 </h1>
                 <span class="admin-badge">Admin</span>
             </div>
-            <div class="nav-actions">
+            <div class="nav-actions"><a class="btn btn-secondary" href="/admin/library">Saved content</a>
                 <button id="themeToggle" class="theme-toggle" title="Toggle theme">
                     <svg class="theme-icon theme-icon-sun" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                         <circle cx="12" cy="12" r="5"></circle>
@@ -175,7 +175,7 @@
                             <option value="revoked">Revoked</option>
                             <option value="restored">Restored</option>
                             <option value="suspended">Suspended</option>
-                            <option value="logged_out">Logged Out</option><option value="workspace_paused">Workspace stopped</option><option value="workspace_resumed">Workspace resumed</option>
+                            <option value="logged_out">Logged Out</option><option value="workspace_paused">Workspace stopped</option><option value="workspace_resumed">Workspace resumed</option><option value="source_viewed">Saved source viewed</option><option value="source_deleted">Saved source deleted</option>
                         </select>
                     </div>
                 </div>
@@ -204,8 +204,8 @@
             <section id="usage" class="admin-section">
                 <div class="section-header"><h2>Usage activity (IST)</h2><button id="refreshUsage" class="btn btn-secondary">Refresh</button></div>
                 <p id="usageFilterLabel">All users</p><button id="clearUsageUser" class="btn btn-secondary">Show all users</button>
-                <select id="usageKind" class="filter-select"><option value="">All events</option><option value="pdf_prepared">PDF prepared</option><option value="content_generated">Content generated</option><option value="clipboard_copy">Clipboard copy</option><option value="login">Login</option><option value="logout">Logout</option></select>
-                <p>Only account, operation, count, mode and timestamp are stored. No document contents are collected.</p>
+                <select id="usageKind" class="filter-select"><option value="">All events</option><option value="pdf_prepared">PDF prepared</option><option value="content_generated">Content generated</option><option value="clipboard_copy">Clipboard copy</option><option value="login">Login</option><option value="logout">Logout</option><option value="source_saved">Source saved</option><option value="source_updated">Source updated</option><option value="source_deleted">Source deleted</option></select>
+                <p>Usage logs store only account, operation, count, mode and timestamp. Saved sources are stored separately in the content library.</p>
                 <div class="table-container"><table class="data-table"><thead><tr><th>Time (IST)</th><th>Account</th><th>Event</th><th>Count</th><th>Mode</th></tr></thead><tbody id="usageBody"></tbody></table></div>
                 <div class="pagination"><button id="usagePrev">Previous</button><span id="usagePage"></span><button id="usageNext">Next</button></div>
             </section>

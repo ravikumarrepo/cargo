@@ -136,3 +136,30 @@ class UsageEvent(db.Model):
         return dict(id=self.id, user_id=self.user_id, email=self.user.email,
                     name=self.user.full_name, kind=self.kind, count=self.count,
                     mode=self.mode, timestamp=self.timestamp.isoformat()+'Z')
+
+
+class SavedSource(db.Model):
+    """Private saved sources. NULL expiry denotes a permanent library item."""
+    __tablename__ = 'saved_sources'
+    id = db.Column(db.String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
+    user_id = db.Column(db.String(36), db.ForeignKey('users.id'), nullable=False, index=True)
+    title = db.Column(db.Text, nullable=False)
+    content = db.Column(db.Text, nullable=False)
+    original_name = db.Column(db.String(200), nullable=False, default='')
+    airlines = db.Column(db.Text, nullable=False, default='')
+    created_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
+    updated_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow, onupdate=datetime.utcnow)
+    expires_at = db.Column(db.DateTime, nullable=True, index=True)
+    owner = db.relationship('User')
+
+    def to_dict(self, include_content=False, include_owner=False):
+        data = dict(id=self.id, title=self.title,
+                    kind='template' if self.expires_at else 'permanent',
+                    created_at=self.created_at.isoformat()+'Z',
+                    updated_at=self.updated_at.isoformat()+'Z',
+                    expires_at=self.expires_at.isoformat()+'Z' if self.expires_at else None)
+        if include_content:
+            data.update(content=self.content, original_name=self.original_name, airlines=self.airlines)
+        if include_owner:
+            data.update(user_id=self.user_id, email=self.owner.email)
+        return data

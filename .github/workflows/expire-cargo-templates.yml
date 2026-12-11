@@ -1,0 +1,23 @@
+name: Expire Cargo templates
+on:
+  schedule:
+    - cron: '17,47 * * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  cleanup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Delete expired templates
+        env:
+          CARGO_CLEANUP_SECRET: ${{ secrets.CARGO_CLEANUP_SECRET }}
+          CARGO_CLEANUP_URL: ${{ vars.CARGO_CLEANUP_URL }}
+        run: |
+          if [ -z "$CARGO_CLEANUP_SECRET" ]; then
+            echo 'Configure CARGO_CLEANUP_SECRET in GitHub and Vercel to enable idle cleanup.'
+            exit 0
+          fi
+          url="${CARGO_CLEANUP_URL:-https://cargo-navy.vercel.app/api/maintenance/expire-templates}"
+          curl --fail-with-body --silent --show-error --max-time 60 --retry 2 --request POST --header "Authorization: Bearer $CARGO_CLEANUP_SECRET" "$url"
