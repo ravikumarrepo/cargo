@@ -42,6 +42,8 @@ replacement_service = ReplacementService()
 validation_service = ValidationService()
 from services.saved_library import library
 app.register_blueprint(library)
+from services.saved_targets import targets
+app.register_blueprint(targets)
 
 
 # ============================================================================

@@ -7,19 +7,32 @@
 <script>
 (function(){try{var saved=localStorage.getItem('cargo-theme');document.documentElement.dataset.theme=saved==='dark'||saved==='light'?saved:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');}catch(e){}})();
 </script>
-<link rel="stylesheet" href="{{ url_for('static', filename='css/workspace.css', v='5') }}">
-<script defer src="{{ url_for('static', filename='js/workspace.js', v='5') }}"></script>
-<script defer src="{{ url_for('static', filename='js/library.js', v='5') }}"></script>
+<link rel="stylesheet" href="{{ url_for('static', filename='css/workspace.css', v='6') }}">
+<script defer src="{{ url_for('static', filename='js/workspace.js', v='6') }}"></script>
+<script defer src="{{ url_for('static', filename='js/library.js', v='6') }}"></script>
+<script defer src="{{ url_for('static', filename='js/target_lists.js', v='6') }}"></script>
 </head>
 <body>
 <header><div class="top"><a class="brand" href="/"><span class="brand-icon" aria-hidden="true">▣</span> Cargo</a><div class="account"><span id="accountName"></span><a id="adminLink" href="/admin" hidden>Admin</a><button id="themeToggle" type="button" class="subtle" aria-pressed="false" aria-label="Switch to dark theme">☾ Night</button><button id="logout" class="subtle">Sign out</button></div></div></header>
 <main>
-<div class="intro"><span class="eyebrow">CONTENT WORKSPACE</span><h1>Generate content & PDFs</h1><p>One source template. A list of airlines. Four ways to generate.</p></div>
+<div class="intro"><span class="eyebrow">CONTENT WORKSPACE</span><h1>Generate content & PDFs</h1><p>One source template. A list of airlines or agencies. Four ways to generate.</p></div>
 <form id="workspace" class="panel">
 <div class="section"><h2>1. Source content</h2><label for="title">Title</label><textarea id="title" rows="2" required placeholder="e.g. ✈️ {{ '{{AIRLINE_NAME}}' }} baggage allowance guide"></textarea><label for="body">Content</label><textarea id="body" rows="10" required placeholder="Paste the complete content here, including emojis."></textarea>
 <details class="replace-panel"><summary>Find &amp; replace</summary><div class="library-filter"><div><label for="findText">Find</label><input id="findText" placeholder="Text to find"></div><div><label for="replacementText">Replace with</label><input id="replacementText" placeholder="Leave blank to remove"></div></div><div class="library-filter"><div><label for="replaceScope">Apply to</label><select id="replaceScope"><option value="both">Title and content</option><option value="title">Title only</option><option value="body">Content only</option></select></div><label class="inline-check"><input type="checkbox" id="replaceCase"> Match case</label></div><div class="actions"><button type="button" id="replaceAll">Replace all</button><button type="button" id="replaceUndo" disabled>Undo replacement</button></div><p id="replaceStatus" class="hint" role="status"></p></details>
 </div>
-<div class="section"><h2>2. Airline replacement</h2><label for="original">Original airline name <span class="hint">(optional when using a placeholder)</span></label><input id="original" placeholder="e.g. Air India"><p class="hint">Use the original name or the literal <code>{{ '{{AIRLINE_NAME}}' }}</code> placeholder in your source. Matching names are replaced without changing other words.</p><label for="airlines">Target airlines <span id="airlineCount" class="hint">0 airlines</span></label><textarea id="airlines" rows="7" required placeholder="Air India&#10;Emirates&#10;Qatar Airways&#10;IndiGo"></textarea><p class="hint">One airline per line, or separated by commas. Duplicates are removed. Up to 500 airlines per batch.</p></div>
+<div class="section"><h2>2. Airline / agency replacement</h2><label for="original">Original airline or agency name <span class="hint">(optional when using a placeholder)</span></label><input id="original" placeholder="e.g. Air India"><p class="hint">Use the original name or the literal <code>{{ '{{AIRLINE_NAME}}' }}</code> placeholder in your source. Matching names are replaced without changing other words.</p><label for="airlines">Target airlines / agencies <span id="airlineCount" class="hint">0 targets</span></label><textarea id="airlines" rows="7" required placeholder="Air India&#10;Emirates&#10;Qatar Airways&#10;IndiGo"></textarea><p class="hint">One name per line, or separated by commas. Duplicates are removed. Up to 500 targets per batch.</p>
+<div id="targetLists" class="target-lists">
+<div class="result-head"><h3>Saved target lists</h3><span id="targetSavedCounts" class="hint">Loading…</span></div>
+<div class="target-toolbar"><select id="targetCategory" aria-label="Saved target list"><option value="airlines">Airlines</option><option value="agencies">Agencies</option></select><button type="button" id="targetUse" class="primary" disabled>Use saved list</button><button type="button" id="targetUseBoth" disabled>Use both</button></div>
+<details id="targetManage"><summary>Manage saved names</summary>
+<label for="targetImport">Paste names to save to selected list</label><textarea id="targetImport" rows="4" placeholder="One name per line, or comma-separated"></textarea>
+<div class="actions"><button type="button" id="targetSave" disabled>Save names</button><button type="button" id="targetSaveCurrent" disabled>Save current targets</button></div>
+<label for="targetFile">Or upload a TXT / simple CSV file (no header or quotes)</label><input type="file" id="targetFile" accept=".txt,.csv,text/plain,text/csv"><p class="hint">File names are loaded into the box above. Select Save names to store them. Each list holds up to 500 unique names and does not expire.</p>
+<div class="target-toolbar"><input id="targetSearch" placeholder="Search saved names" aria-label="Search saved names"><button type="button" id="targetRefresh">Refresh</button></div>
+<div id="targetNameList" class="target-name-list"></div>
+<div class="actions"><button type="button" id="targetClear" class="target-danger" disabled>Remove all in this list</button><button type="button" id="targetClearBoth" class="target-danger" disabled>Remove all saved names</button></div>
+</details><p id="targetStatus" role="status" aria-live="polite" class="hint"></p>
+</div></div>
 <div class="section"><h2>3. Save source</h2><p class="hint">Save the title, content, replacement phrase and airline list for reuse. You can also save without a target airline list.</p><div class="actions"><button type="button" id="saveTemporary">Save template · 10 hours</button><button type="button" class="primary" id="savePermanent">Save permanently</button><button type="button" id="updateSaved" hidden>Update loaded item</button></div><p id="loadedSource" class="hint"></p></div>
 <div class="section"><h2>4. Choose an output</h2><div class="modes"><button type="button" data-mode="copy"><strong>Copy-ready content</strong><small>Original title and content</small></button><button type="button" data-mode="pdf"><strong>Bulk PDFs</strong><small>Original titles · ZIP download</small></button><button type="button" data-mode="variant-copy"><strong>Content with varied titles</strong><small>Preserve keywords and topic</small></button><button type="button" data-mode="variant-pdf"><strong>Bulk PDFs with varied titles</strong><small>Different title styles · ZIP</small></button></div><p class="hint">Varied titles retain the source wording after airline replacement, change decorative edge emojis, and add neutral framing words. The body stays unchanged except for airline replacement.</p></div>
 </form>

@@ -163,3 +163,18 @@ class SavedSource(db.Model):
         if include_owner:
             data.update(user_id=self.user_id, email=self.owner.email)
         return data
+
+
+class SavedTarget(db.Model):
+    """Permanent, account-scoped names for reusable target lists."""
+    __tablename__ = 'saved_targets'
+    __table_args__ = (db.UniqueConstraint('user_id', 'category', 'name_key', name='uq_saved_target_name'),)
+    id = db.Column(db.String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
+    user_id = db.Column(db.String(36), db.ForeignKey('users.id'), nullable=False, index=True)
+    category = db.Column(db.String(12), nullable=False)
+    name = db.Column(db.String(200), nullable=False)
+    name_key = db.Column(db.String(600), nullable=False)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
+
+    def to_dict(self):
+        return dict(id=self.id, name=self.name)
